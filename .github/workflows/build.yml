@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS, os: macos-latest, cmake: "-G Ninja -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64", pluginval: pluginval_macOS.zip, bin: pluginval.app/Contents/MacOS/pluginval }
+          - { name: macOS, os: macos-latest, cmake: "-G Ninja '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64'", pluginval: pluginval_macOS.zip, bin: pluginval.app/Contents/MacOS/pluginval }
           - { name: Windows, os: windows-latest, cmake: "-A x64", pluginval: pluginval_Windows.zip, bin: pluginval.exe }
           - { name: Linux, os: ubuntu-22.04, cmake: "-G Ninja", pluginval: pluginval_Linux.zip, bin: pluginval }
     name: ${{ matrix.name }}
@@ -32,7 +32,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build xvfb g++-12 libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
-            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev
           echo "CXX=g++-12" >> "$GITHUB_ENV"
           echo "CC=gcc-12" >> "$GITHUB_ENV"
 
@@ -54,7 +54,7 @@ jobs:
       - name: Validate the plugin (pluginval, strictness 10)
         run: |
           curl -sSLo pv.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/${{ matrix.pluginval }}
-          mkdir pv && (cd pv && unzip -q ../pv.zip)
+          if command -v unzip >/dev/null; then unzip -q pv.zip -d pv; else 7z x -opv pv.zip >/dev/null; fi
           VST3=$(find build/Syrene_artefacts -name "Syrene.vst3" -maxdepth 4 | head -1)
           RUN=""; [ "$RUNNER_OS" = Linux ] && RUN="xvfb-run -a"
           $RUN "pv/${{ matrix.bin }}" --strictness-level 10 --timeout-ms 300000 --validate "$VST3"
