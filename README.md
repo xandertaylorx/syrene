@@ -57,7 +57,7 @@ Latency is reported to the host, so tracks stay aligned. Real singing moves, so 
 
 ## Install
 
-Builds for each system are attached to every run on the [Actions page](https://github.com/xandertaylorx/syrene/actions/workflows/build.yml) (GitHub sign-in needed). Copy the plugin here, then rescan in your DAW:
+Download the latest release for [macOS](https://github.com/xandertaylorx/syrene/releases/latest/download/Syrene-macOS.zip), [Windows](https://github.com/xandertaylorx/syrene/releases/latest/download/Syrene-Windows.zip) or [Linux](https://github.com/xandertaylorx/syrene/releases/latest/download/Syrene-Linux.zip), or see [all releases](https://github.com/xandertaylorx/syrene/releases). Unzip it, copy the plugin here, then rescan in your DAW:
 
 | | |
 |---|---|
