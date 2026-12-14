@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Syrene: a free vocal plugin for Mac, Windows and Linux</title>
+<meta name="description" content="Auto-tune, harmonies, compression, warmth, echo and reverb in one free, open-source plugin. Play the real thing in your browser.">
+<meta name="theme-color" content="#0d1117">
+<link rel="canonical" href="https://xandertaylorx.github.io/syrene/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Syrene: your whole vocal chain in one plugin">
+<meta property="og:description" content="Free and open source for Mac, Windows and Linux. Play the real thing in your browser.">
+<meta property="og:url" content="https://xandertaylorx.github.io/syrene/">
+<meta property="og:image" content="https://xandertaylorx.github.io/syrene/img/social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png" type="image/png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="preload" href="fonts/mona-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#demo">Skip to the demo</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="mark" href="#" aria-label="Syrene, back to top"></a>
+    <nav aria-label="Main">
+      <a href="#sounds">Sounds</a>
+      <a href="#speed">Latency</a>
+      <a href="#install">Install</a>
+    </nav>
+    <a class="gh" href="https://github.com/xandertaylorx/syrene" aria-label="Syrene on GitHub">
+      <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>
+      <span>GitHub</span>
+    </a>
+    <a class="btn small" href="#install">Download</a>
+  </div>
+</header>
+
+<main>
+<div class="wrap stage">
+  <section class="hero">
+    <h1>Your whole vocal chain in one plugin</h1>
+    <p class="lede">Auto-tune, harmonies, dynamics, warmth, echo and reverb behind one big dial. Free and open source.</p>
+    <div class="cta">
+      <a class="btn" data-primary href="#install">Download</a>
+      <a class="quiet" href="#install">All systems and formats</a>
+    </div>
+    <div class="try">
+      <p><strong>This is the plugin, not a video.</strong> Its audio engine is running in this page. Pick a sound, then turn anything you like.</p>
+      <div class="chips" data-presets role="group" aria-label="Presets to try"></div>
+    </div>
+  </section>
+
+  <div class="rig" id="demo">
+    <div class="rigbox">
+      <div class="panel" role="group" aria-label="Syrene plugin"></div>
+      <div class="deck">
+        <div class="transport">
+          <button class="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.2v13.6a.6.6 0 0 0 .92.5l10.5-6.8a.6.6 0 0 0 0-1L8.92 4.7a.6.6 0 0 0-.92.5Z"/><path class="i-pause" d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg></button>
+          <div class="wave"><canvas aria-hidden="true"></canvas><input type="range" min="0" max="1000" value="0" aria-label="Position in the recording"></div>
+        </div>
+        <div class="routing">
+          <div class="seg" data-sources role="group" aria-label="Voice">
+            <button type="button" data-src="soprano" aria-pressed="true">Soprano</button>
+            <button type="button" data-src="tenor" aria-pressed="false">Tenor</button>
+            <button type="button" data-src="mic" aria-pressed="false"><span>Your </span>mic</button>
+            <button type="button" data-src="file" aria-pressed="false"><span>Your </span>file</button>
+          </div>
+          <button class="ab" type="button" aria-pressed="false">Original</button>
+        </div>
+        <p class="note" role="status"></p>
+        <input type="file" accept="audio/*" hidden>
+      </div>
+    </div>
+  </div>
+
+  <div class="sounds" id="sounds">
+    <section data-module="0">
+      <h2>Tune</h2>
+      <p>Pulls each note to your key, gently or all the way to robotic. Pitch and voice character move separately, so a corrected singer still sounds like themselves.</p>
+      <div class="chips"></div>
+      <figure class="pitch">
+        <canvas role="img" aria-label="Graph of the sung pitch wandering around each note, and the tuned pitch sitting on it"></canvas>
+        <figcaption><span class="key sung">Sung</span><span class="key tuned">Tuned</span><span class="say"></span></figcaption>
+      </figure>
+      <p class="fine">Measured on five singers with the tuner fully on: notes typically landed 16 to 28 cents off before, and 0.4 to 2.7 cents off after. A semitone is 100 cents.</p>
+    </section>
+    <section data-module="1">
+      <h2>Layers</h2>
+      <p>Harmonies that follow your scale, so a third is major or minor wherever the song needs it. Add a doubler for width.</p>
+      <div class="chips"></div>
+    </section>
+    <section data-module="2">
+      <h2>Dynamics</h2>
+      <p>One dial from light levelling to flattened, plus a gate, a de-esser and a low cut. Blend brings back some of the untouched voice.</p>
+      <div class="chips"></div>
+    </section>
+    <section data-module="3">
+      <h2>Warmth</h2>
+      <p>Four kinds of saturation, matched in loudness so you judge the tone and not the volume. The orb turns amber as you push it.</p>
+      <div class="chips"></div>
+    </section>
+    <section data-module="4">
+      <h2>Echo</h2>
+      <p>Locked to your tempo or set by hand. Ducking holds the repeats back while you sing and lets them out in the gaps.</p>
+      <div class="chips"></div>
+    </section>
+    <section data-module="5">
+      <h2>Reverb</h2>
+      <p>From a small room to a 15-second cloud. Shimmer adds an octave to the tail, and ducking keeps the words clear.</p>
+      <div class="chips"></div>
+    </section>
+  </div>
+</div>
+
+<section class="band" id="speed">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <h2>Fast enough to sing through</h2>
+        <p>In Live mode the delay is about the same as standing a metre from a speaker. Studio mode looks further ahead for smoother tuning when you mix.</p>
+      </div>
+      <dl class="bars">
+        <div class="syr" style="--v:3.1"><dt>Syrene, Live</dt><dd>3.1 ms</dd></div>
+        <div style="--v:2.9"><dt>A speaker 1 metre away</dt><dd>2.9 ms</dd></div>
+        <div class="syr" style="--v:12.1"><dt>Syrene, Studio</dt><dd>12.1 ms</dd></div>
+        <div style="--v:11.7"><dt>A speaker 4 metres away</dt><dd>11.7 ms</dd></div>
+      </dl>
+    </div>
+    <p class="fine">At 48 kHz, before your audio interface and buffer add their own. A typical preset uses about 3.5% of one core on an Apple silicon Mac, with the window closed.</p>
+  </div>
+</section>
+
+<section class="band" id="install">
+  <div class="wrap">
+    <h2>Install Syrene</h2>
+    <div class="box">
+      <div class="tabs" role="tablist" aria-label="Operating system">
+        <button role="tab" id="t-mac" aria-controls="p-mac" aria-selected="true" type="button">macOS</button>
+        <button role="tab" id="t-win" aria-controls="p-win" aria-selected="false" tabindex="-1" type="button">Windows</button>
+        <button role="tab" id="t-linux" aria-controls="p-linux" aria-selected="false" tabindex="-1" type="button">Linux</button>
+      </div>
+      <div class="pane" role="tabpanel" id="p-mac" aria-labelledby="t-mac">
+        <div class="get">
+          <div><h3>Syrene for macOS</h3><p>VST3, Audio Unit and a standalone app. Apple silicon and Intel.</p></div>
+          <a class="btn" href="https://github.com/xandertaylorx/syrene/releases/latest/download/Syrene-macOS.zip">Download for macOS <small>18 MB</small></a>
+        </div>
+        <ol>
+          <li><p>Unzip it, then copy the plugin your DAW uses. Create the folder if it isn't there.</p>
+            <dl class="paths">
+              <div><dt>Logic Pro, GarageBand</dt><dd>Syrene.component</dd><dd><code>~/Library/Audio/Plug-Ins/Components</code></dd></div>
+              <div><dt>FL Studio, Ableton Live and others</dt><dd>Syrene.vst3</dd><dd><code>~/Library/Audio/Plug-Ins/VST3</code></dd></div>
+            </dl></li>
+          <li><p>Paste this into Terminal. Syrene isn't signed with a paid Apple certificate, so macOS blocks it until you do.</p>
+            <div class="cmd"><code>xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/*/Syrene.*</code><button type="button" data-copy>Copy</button></div></li>
+          <li><p>Restart your DAW, or rescan its plugins.</p></li>
+        </ol>
+      </div>
+      <div class="pane" role="tabpanel" id="p-win" aria-labelledby="t-win" hidden>
+        <div class="get">
+          <div><h3>Syrene for Windows</h3><p>VST3 and a standalone app. 64-bit.</p></div>
+          <a class="btn" href="https://github.com/xandertaylorx/syrene/releases/latest/download/Syrene-Windows.zip">Download for Windows <small>8 MB</small></a>
+        </div>
+        <ol>
+          <li><p>Unzip it, then copy <b>Syrene.vst3</b> here.</p><div class="cmd"><code>C:\Program Files\Common Files\VST3</code><button type="button" data-copy>Copy</button></div></li>
+          <li><p>Rescan plugins in your DAW. In FL Studio, that's Options, Manage plugins, Find installed plugins.</p></li>
+        </ol>
+      </div>
+      <div class="pane" role="tabpanel" id="p-linux" aria-labelledby="t-linux" hidden>
+        <div class="get">
+          <div><h3>Syrene for Linux</h3><p>VST3 and a standalone app. x86-64, built on Ubuntu 22.04.</p></div>
+          <a class="btn" href="https://github.com/xandertaylorx/syrene/releases/latest/download/Syrene-Linux.zip">Download for Linux <small>8 MB</small></a>
+        </div>
+        <ol>
+          <li><p>Unzip it, then copy <b>Syrene.vst3</b> here.</p><div class="cmd"><code>~/.vst3</code><button type="button" data-copy>Copy</button></div></li>
+          <li><p>Rescan plugins in your DAW.</p></li>
+        </ol>
+      </div>
+    </div>
+    <p class="fine">Pro Tools isn't supported. It only loads AAX plugins, which need Avid's approval.</p>
+  </div>
+</section>
+
+<section class="band" id="source">
+  <div class="wrap split">
+    <div>
+      <h2>Read it, change it, build it</h2>
+      <p>All of it is on GitHub: the tuner, the reverbs, the orb and this page. You need CMake and a C++ compiler. JUCE downloads itself.</p>
+      <a class="btn ghost" href="https://github.com/xandertaylorx/syrene">View the source</a>
+    </div>
+    <div class="term">
+      <div class="cmd"><code>git clone https://github.com/xandertaylorx/syrene
+cd syrene
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DSYRENE_INSTALL=ON
+cmake --build build --config Release</code><button type="button" data-copy>Copy</button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Syrene is free software under the <a href="https://github.com/xandertaylorx/syrene/blob/main/LICENSE">AGPL-3.0</a>.</p>
+    <p>Demo voices are from <a href="https://zenodo.org/records/1442513">VocalSet</a> by Wilkins, Seetharaman, Wahl and Pardo, used under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, with levels adjusted. VST is a registered trademark of Steinberg Media Technologies GmbH.</p>
+  </div>
+</footer>
+
+<div class="mini" hidden>
+  <button class="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.2v13.6a.6.6 0 0 0 .92.5l10.5-6.8a.6.6 0 0 0 0-1L8.92 4.7a.6.6 0 0 0-.92.5Z"/><path class="i-pause" d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg></button>
+  <a href="#demo"></a>
+  <button class="ab" type="button" aria-pressed="false">Original</button>
+</div>
+<noscript><style>.rig,.try,.chips,.pitch{display:none}</style></noscript>
+</body>
+</html>

@@ -2,6 +2,8 @@
 
 **A complete vocal chain in one plugin.** Tuning, harmonies, dynamics, warmth, echo and reverb, behind one dial and four knobs.
 
+**[Try it in your browser](https://xandertaylorx.github.io/syrene/)** or [download it](https://github.com/xandertaylorx/syrene/releases/latest).
+
 ![Syrene showing the Tune, Warmth and Reverb modules](docs/syrene.png)
 
 [![Build](https://github.com/xandertaylorx/syrene/actions/workflows/build.yml/badge.svg)](https://github.com/xandertaylorx/syrene/actions/workflows/build.yml)
@@ -102,6 +104,10 @@ The test tool checks tuning accuracy, latency, stability, level matching and CPU
 | [`Source/ui/Orb.h`](Source/ui/Orb.h) | The visualizer |
 | [`Source/Params.h`](Source/Params.h) | Every parameter and factory preset |
 
+## The website
+
+[`site/`](site) is the page at [xandertaylorx.github.io/syrene](https://xandertaylorx.github.io/syrene/). Its demo runs the headers in `Source/dsp`, compiled to WebAssembly by [`web/build.sh`](web/build.sh). Run that script after changing the DSP, the parameters or the presets. [`web/check.mjs`](web/check.mjs) renders every preset through both the plugin and the browser engine and compares them.
+
 ## Licence
 
-[AGPL-3.0](LICENSE), as required by JUCE's open-source licence. The Geist typeface is under the [SIL Open Font License](Assets/Geist-OFL.txt). VST is a registered trademark of Steinberg Media Technologies GmbH.
+[AGPL-3.0](LICENSE), as required by JUCE's open-source licence. The Geist typeface is under the [SIL Open Font License](Assets/Geist-OFL.txt). VST is a registered trademark of Steinberg Media Technologies GmbH. The demo voices in `site/audio` are from [VocalSet](https://zenodo.org/records/1442513) (Wilkins, Seetharaman, Wahl and Pardo, CC BY 4.0), with levels adjusted. Mona Sans is under the [SIL Open Font License](site/fonts/mona-sans-OFL.txt).
