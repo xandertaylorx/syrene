@@ -44,7 +44,7 @@
     <h1>Your whole vocal chain in one plugin</h1>
     <p class="lede">Auto-tune, harmonies, dynamics, warmth, echo and reverb behind one big dial. Free and open source.</p>
     <div class="cta">
-      <a class="btn" data-primary href="#install">Download</a>
+      <a class="btn" href="#install">Download</a>
       <a class="quiet" href="#install">All systems and formats</a>
     </div>
     <div class="try">
@@ -143,20 +143,13 @@
         <button role="tab" id="t-linux" aria-controls="p-linux" aria-selected="false" tabindex="-1" type="button">Linux</button>
       </div>
       <div class="pane" role="tabpanel" id="p-mac" aria-labelledby="t-mac">
-        <div class="get">
+        <div class="get mac-install">
           <div><h3>Syrene for macOS</h3><p>VST3, Audio Unit and a standalone app. Apple silicon and Intel.</p></div>
-          <a class="btn" href="https://github.com/xandertaylorx/syrene/releases/latest/download/Syrene-macOS.zip">Download for macOS <small>18 MB</small></a>
+          <p>Paste this command into Terminal.</p>
+          <div class="cmd"><code>curl -fsSL https://xandertaylorx.github.io/syrene/install.sh | bash</code><button type="button" data-copy>Copy</button></div>
+          <p class="fine">Syrene isn’t Apple-notarised, so the script removes the macOS quarantine block. <a href="https://github.com/xandertaylorx/syrene/blob/main/site/install.sh">View install.sh</a></p>
+          <a class="fine" href="https://github.com/xandertaylorx/syrene/releases/latest/download/Syrene-macOS.zip">or download the zip</a>
         </div>
-        <ol>
-          <li><p>Unzip it, then copy the plugin your DAW uses. Create the folder if it isn't there.</p>
-            <dl class="paths">
-              <div><dt>Logic Pro, GarageBand</dt><dd>Syrene.component</dd><dd><code>~/Library/Audio/Plug-Ins/Components</code></dd></div>
-              <div><dt>FL Studio, Ableton Live and others</dt><dd>Syrene.vst3</dd><dd><code>~/Library/Audio/Plug-Ins/VST3</code></dd></div>
-            </dl></li>
-          <li><p>Paste this into Terminal. Syrene isn't signed with a paid Apple certificate, so macOS blocks it until you do.</p>
-            <div class="cmd"><code>xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/*/Syrene.*</code><button type="button" data-copy>Copy</button></div></li>
-          <li><p>Restart your DAW, or rescan its plugins.</p></li>
-        </ol>
       </div>
       <div class="pane" role="tabpanel" id="p-win" aria-labelledby="t-win" hidden>
         <div class="get">

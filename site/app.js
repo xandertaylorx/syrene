@@ -400,8 +400,8 @@ const os = (() => { const s = (navigator.userAgentData?.platform || navigator.pl
 const osTabs = $$('[role=tab]');
 function openTab(t, focus) { for (const b of osTabs) { const on = b === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; $('#' + b.getAttribute('aria-controls')).hidden = !on; } if (focus) t.focus(); }
 osTabs.forEach((t, i) => { t.onclick = () => openTab(t); t.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) openTab(osTabs[(i + d + 3) % 3], true); }; });
-if (os) { openTab($('#t-' + os)); const b = $('[data-primary]'), real = $(`#p-${os} .btn`); b.href = real.href; b.textContent = real.firstChild.textContent.trim(); b.addEventListener('click', () => { location.hash = 'install'; }); }
-for (const b of $$('[data-copy]')) b.onclick = async () => { try { await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = 'Copied'; } catch { b.textContent = 'Press Ctrl+C'; getSelection().selectAllChildren(b.previousElementSibling); } setTimeout(() => { b.textContent = 'Copy'; }, 1800); };
+if (os) openTab($('#t-' + os));
+for (const b of $$('[data-copy]')) b.onclick = async () => { try { await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = 'Copied'; } catch { b.textContent = os === 'mac' ? 'Press ⌘C' : 'Press Ctrl+C'; getSelection().selectAllChildren(b.previousElementSibling); } setTimeout(() => { b.textContent = 'Copy'; }, 1800); };
 
 pick('soprano'); loadPreset('Hard Tune');
 requestAnimationFrame(frame);
