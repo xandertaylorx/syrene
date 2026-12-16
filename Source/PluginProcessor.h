@@ -52,6 +52,8 @@ public:
 
     // Presets. Message thread only.
     void loadFactoryPreset (int index);
+    /** Applies a preset to one module only: its other controls go back to default and it is switched on. */
+    void loadModulePreset (int index);
     bool loadPresetFile (const juce::File&);
     bool savePresetFile (const juce::File&);
     void stepPreset (int delta);
@@ -81,7 +83,8 @@ private:
     bool liveMode = true;
 
     TuneEngine tune;
-    Gate gate; Compressor comp; DeEsser deess; Limiter limiter;
+    Gate gate; Compressor comp; DeEsser deess; Limiter limiter; Rider rider;
+    OnePole voiceTilt[2];
     Warmth warmth; Tone tone; Doubler doubler;
     Echo echo; Reverb reverb;
     DelayLine dry[2];
@@ -91,7 +94,8 @@ private:
 
     enum SmoothId { sIn, sOut, sBypass, sWetOnly, sTuneAmt, sFormant, sPitch, sHarm, sDouble, sDetune, sSpread, sHarmFormant,
                     sComp, sGate, sDeess, sLowCut, sBlend, sDrive, sBody, sClarity, sPresence, sAir,
-                    sEchoMix, sEchoFb, sEchoTone, sEchoDuck, sRevMix, sRevDecay, sRevTone, sRevDuck, kNumSmooth };
+                    sEchoMix, sEchoFb, sEchoTone, sEchoDuck, sRevMix, sRevDecay, sRevTone, sRevDuck,
+                    sVoiceMix, sVoiceDrive, sVoiceTone, sRider, sRevMod, kNumSmooth };
     std::array<Smooth, kNumSmooth> sm;
     bool snapNext = true;
 

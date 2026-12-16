@@ -11,9 +11,10 @@ struct Scale { const char* name; uint16_t mask; uint16_t parent; }; // parent = 
 
 constexpr uint16_t bits (std::initializer_list<int> l) { uint16_t m = 0; for (int i : l) m = (uint16_t) (m | (1 << i)); return m; }
 constexpr uint16_t kMajor = bits ({ 0, 2, 4, 5, 7, 9, 11 }), kMinor = bits ({ 0, 2, 3, 5, 7, 8, 10 }), kHarm = bits ({ 0, 2, 3, 5, 7, 8, 11 }),
-                   kDorian = bits ({ 0, 2, 3, 5, 7, 9, 10 }), kMixo = bits ({ 0, 2, 4, 5, 7, 9, 10 });
+                   kDorian = bits ({ 0, 2, 3, 5, 7, 9, 10 }), kMixo = bits ({ 0, 2, 4, 5, 7, 9, 10 }),
+                   kPhryg = bits ({ 0, 1, 3, 5, 7, 8, 10 }), kLydian = bits ({ 0, 2, 4, 6, 7, 9, 11 });
 
-inline constexpr std::array<Scale, 9> kScales { {
+inline constexpr std::array<Scale, 11> kScales { {
     { "Chromatic",        0x0fff, 0 },
     { "Major",            kMajor, kMajor },
     { "Minor",            kMinor, kMinor },
@@ -23,6 +24,8 @@ inline constexpr std::array<Scale, 9> kScales { {
     { "Major Pentatonic", bits ({ 0, 2, 4, 7, 9 }), kMajor },
     { "Minor Pentatonic", bits ({ 0, 3, 5, 7, 10 }), kMinor },
     { "Blues",            bits ({ 0, 3, 5, 6, 7, 10 }), kMinor },
+    { "Phrygian",         kPhryg, kPhryg },
+    { "Lydian",           kLydian, kLydian },
 } };
 
 inline constexpr std::array<const char*, 12> kNotes { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };

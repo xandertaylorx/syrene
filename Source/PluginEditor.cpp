@@ -5,15 +5,16 @@ namespace syr
 namespace
 {
     struct KnobSpec { const char* id; const char* label; };
-    struct ModuleSpec { const char* name; const char* on; const char* hero; const char* heroLabel; const char* mode; KnobSpec knobs[4]; };
+    struct ModuleSpec { const char* name; const char* on; const char* hero; const char* heroLabel; const char* mode; int count; KnobSpec knobs[6]; };
 
     constexpr ModuleSpec kModules[kNumModules] {
-        { "Tune",     "tune_on", "tune_amount", "Tune Amount", nullptr,     { { "tune_speed", "Retune" }, { "tune_human", "Humanize" }, { "tune_formant", "Formant" }, { "tune_pitch", "Pitch" } } },
-        { "Layers",   "lay_on",  "lay_level",   "Harmony",     "lay_mode",  { { "lay_double", "Double" }, { "lay_detune", "Detune" }, { "lay_spread", "Spread" }, { "lay_formant", "Formant" } } },
-        { "Dynamics", "dyn_on",  "dyn_comp",    "Compress",    "dyn_mode",  { { "dyn_gate", "Gate" }, { "dyn_deess", "De-Ess" }, { "dyn_lowcut", "Low Cut" }, { "dyn_blend", "Blend" } } },
-        { "Warmth",   "warm_on", "warm_drive",  "Warmth",      "warm_mode", { { "warm_body", "Body" }, { "warm_clarity", "Clarity" }, { "warm_presence", "Presence" }, { "warm_air", "Air" } } },
-        { "Echo",     "echo_on", "echo_mix",    "Echo Mix",    "echo_mode", { { "echo_time", "Time" }, { "echo_fb", "Feedback" }, { "echo_tone", "Tone" }, { "echo_duck", "Duck" } } },
-        { "Reverb",   "rev_on",  "rev_mix",     "Reverb Mix",  "rev_mode",  { { "rev_decay", "Decay" }, { "rev_pre", "Pre-Delay" }, { "rev_tone", "Tone" }, { "rev_duck", "Duck" } } },
+        { "Tune",     "tune_on",  "tune_amount", "Tune Amount", nullptr,      6, { { "tune_speed", "Retune" }, { "tune_human", "Humanize" }, { "tune_flex", "Flex" }, { "tune_vibrato", "Vibrato" }, { "tune_formant", "Formant" }, { "tune_pitch", "Pitch" } } },
+        { "Voice",    "voice_on", "voice_mix",   "Voice Mix",   "voice_mode", 4, { { "voice_pitch", "Pitch" }, { "voice_formant", "Formant" }, { "voice_drive", "Drive" }, { "voice_tone", "Tone" } } },
+        { "Layers",   "lay_on",   "lay_level",   "Harmony",     "lay_mode",   4, { { "lay_double", "Double" }, { "lay_detune", "Detune" }, { "lay_spread", "Spread" }, { "lay_formant", "Formant" } } },
+        { "Dynamics", "dyn_on",   "dyn_comp",    "Compress",    "dyn_mode",   6, { { "dyn_rider", "Rider" }, { "dyn_speed", "Speed" }, { "dyn_deess", "De-Ess" }, { "dyn_gate", "Gate" }, { "dyn_lowcut", "Low Cut" }, { "dyn_blend", "Blend" } } },
+        { "Warmth",   "warm_on",  "warm_drive",  "Warmth",      "warm_mode",  4, { { "warm_body", "Body" }, { "warm_clarity", "Clarity" }, { "warm_presence", "Presence" }, { "warm_air", "Air" } } },
+        { "Echo",     "echo_on",  "echo_mix",    "Echo Mix",    "echo_mode",  4, { { "echo_time", "Time" }, { "echo_fb", "Feedback" }, { "echo_tone", "Tone" }, { "echo_duck", "Duck" } } },
+        { "Reverb",   "rev_on",   "rev_mix",     "Reverb Mix",  "rev_mode",   6, { { "rev_decay", "Decay" }, { "rev_size", "Size" }, { "rev_pre", "Pre-Delay" }, { "rev_tone", "Tone" }, { "rev_mod", "Mod" }, { "rev_duck", "Duck" } } },
     };
     const juce::Point<float> kOrb { 220.0f, 226.0f };
 }
@@ -189,23 +190,27 @@ Editor::Editor (Processor& p)
         auto& t = tabs[(size_t) i];
         t = std::make_unique<Tab> (kModules[i].name, param (kModules[i].on));
         root.addAndMakeVisible (*t);
-        t->setBounds (14 + i * 69, 426, 67, 36);
+        t->setBounds (13 + i * 59, 426, 58, 36);
         t->onSelect = [this, i] { selectModule (i); };
         t->onPower = [this, i] { if (i == module) refreshModule(); };
     }
 
-    for (auto* b : { &modeA, &modeB, &modeC, &latency }) root.addAndMakeVisible (b);
+    for (auto* b : { &modeA, &modeB, &modeC, &modP, &latency }) root.addAndMakeVisible (b);
     modeA.litText = modeB.litText = true;
+    modP.setTooltip ("Presets for this module only. The rest of the chain stays as it is.");
+    modP.onClick = [this] { showModulePresets(); };
     modeA.onClick = [this] { showChoice (module == mTune ? "tune_key" : kModules[module].mode, modeA); };
     modeB.onClick = [this]
     {
         if (module == mTune) return showChoice ("tune_scale", modeB);
-        auto& s = param ("echo_sync");
+        if (module == mReverb) return showChoice ("rev_era", modeB);
+        auto& s = param (module == mVoice ? "voice_link" : "echo_sync");
         s.beginChangeGesture(); s.setValueNotifyingHost (s.getValue() > 0.5f ? 0.0f : 1.0f); s.endChangeGesture();
     };
     modeC.setTooltip ("Sing for a few seconds, then click to set the key and scale from what was heard");
     modeC.onClick = [this]
     {
+        if (module == mVoice) return showChoice ("voice_note", modeC);
         int k = 0, s = 0;
         if (proc.detectKey (k, s))
         {
@@ -221,11 +226,7 @@ Editor::Editor (Processor& p)
     latency.setTooltip ("Live: lowest delay, for tracking. Studio: a little more look-ahead, for mixing.");
     latency.onClick = [this] { auto& q = param ("latency"); q.beginChangeGesture(); q.setValueNotifyingHost (q.getValue() > 0.5f ? 0.0f : 1.0f); q.endChangeGesture(); };
 
-    for (int i = 0; i < 4; ++i)
-    {
-        root.addAndMakeVisible (knobs[(size_t) i]);
-        knobs[(size_t) i].setBounds (juce::Rectangle<int> (120, 104).withCentre ({ i % 2 == 0 ? 130 : 310, i < 2 ? 560 : 668 }));
-    }
+    for (auto& k : knobs) root.addChildComponent (k);
 
     selectModule (juce::jlimit (0, (int) kNumModules - 1, (int) proc.apvts.state.getProperty ("uiModule", 0)));
     tooltips.setLookAndFeel (&laf);
@@ -281,19 +282,40 @@ void Editor::refreshModule()
     refreshHeroLabel();
     const bool sync = param ("echo_sync").getValue() > 0.5f;
     shownSync = sync;
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < (int) knobs.size(); ++i)
     {
+        auto& k = knobs[(size_t) i];
+        k.setVisible (i < m.count);
+        if (i >= m.count) continue;
         const bool div = module == mEcho && i == 0 && sync;
-        knobs[(size_t) i].attach (param (div ? "echo_div" : m.knobs[i].id), m.knobs[i].label);
-        knobs[(size_t) i].setActive (on);
+        k.attach (param (div ? "echo_div" : m.knobs[i].id), m.knobs[i].label);
+        k.setActive (on);
+        // Four knobs sit in a square; six in two rows of three.
+        const int x = m.count == 4 ? (i % 2 == 0 ? 130 : 310) : 80 + (i % 3) * 140, y = i < m.count / 2 ? 560 : 668;
+        k.setBounds (juce::Rectangle<int> (m.count == 4 ? 120 : 116, 104).withCentre ({ x, y }));
     }
-    modeB.setVisible (module == mTune || module == mEcho);
-    modeC.setVisible (module == mTune);
-    if (module == mTune)      { modeA.setBounds (38, 472, 72, 26); modeB.setBounds (116, 472, 180, 26); modeC.setBounds (302, 472, 100, 26); }
-    else if (module == mEcho) { modeA.setBounds (110, 472, 130, 26); modeB.setBounds (246, 472, 84, 26); }
-    else                      modeA.setBounds (140, 472, 160, 26);
+
+    // One row of pills: the module's own choices, then its presets.
+    std::vector<std::pair<Pill*, int>> row;
+    if (module == mTune)        row = { { &modeA, 64 }, { &modeB, 128 }, { &modeC, 88 } };
+    else if (module == mVoice)  row = { { &modeA, 108 }, { &modeB, 92 }, { &modeC, 82 } };
+    else if (module == mEcho)   row = { { &modeA, 120 }, { &modeB, 84 } };
+    else if (module == mReverb) row = { { &modeA, 132 }, { &modeB, 96 } };
+    else                        row = { { &modeA, 150 } };
+    row.push_back ({ &modP, module == mTune || module == mVoice ? 100 : 110 });
+    int total = 6 * ((int) row.size() - 1);
+    for (auto& [p, w] : row) total += w;
+    int x = (W - total) / 2;
+    for (auto* p : { &modeA, &modeB, &modeC }) p->setVisible (false);
+    for (auto& [p, w] : row) { p->setVisible (true); p->setBounds (x, 472, w, 26); x += w + 6; }
+
     modeA.setTitle (module == mTune ? "Key" : juce::String (m.name) + " type");
-    modeB.setTitle (module == mTune ? "Scale" : "Tempo sync");
+    modeB.setTitle (module == mTune ? "Scale" : module == mVoice ? "Formant link" : module == mReverb ? "Era" : "Tempo sync");
+    modeC.setTitle (module == mVoice ? "Robot note" : "Find key");
+    modeB.setTooltip (module == mVoice ? "Linked: the formant follows the pitch, for chipmunk and giant voices. Free: pitch and formant move separately."
+                    : module == mReverb ? "Now is clean and wide. The 1980s and 1970s are darker, grainier and more chorused, like early digital units." : juce::String());
+    modeC.setTooltip (module == mVoice ? "The note Robot mode sings on, in whichever octave is nearest the voice"
+                                       : "Sing for a few seconds, then click to set the key and scale from what was heard");
 }
 
 void Editor::refreshHeroLabel()
@@ -352,14 +374,23 @@ void Editor::frame (float dt)
     acc = 0;
     modeA.setText (module == mTune ? "Key " + choiceText ("tune_key") : choiceText (kModules[module].mode));
     if (module == mTune) modeB.setText (choiceText ("tune_scale"));
+    if (module == mReverb) modeB.setText ("Era " + choiceText ("rev_era"));
+    if (module == mVoice)
+    {
+        const bool linked = val ("voice_link") > 0.5f;
+        modeB.litText = linked; modeB.setText (linked ? "Link On" : "Link Off");
+        const bool robot = (int) val ("voice_mode") == 1;
+        modeC.litText = robot; modeC.setText ("Note " + choiceText ("voice_note"));
+    }
     if (module == mEcho)
     {
         const bool sync = val ("echo_sync") > 0.5f;
         modeB.litText = sync; modeB.setText (sync ? "Sync" : "Free");
         if ((int) sync != shownSync) refreshModule();
     }
-    else modeB.litText = true;
-    if (msgTime <= 0) modeC.setText ("Find Key");
+    else if (module != mVoice) modeB.litText = true;
+    if (module == mTune) modeC.litText = false;
+    if (msgTime <= 0 && module == mTune) modeC.setText ("Find Key");
     const double ms = proc.getSampleRate() > 0 ? 1000.0 * proc.getLatencySamples() / proc.getSampleRate() : 0.0;
     latency.setText (choiceText ("latency") + "  " + juce::String (ms, 1) + " ms");
     presetBar->poll();
@@ -412,6 +443,20 @@ void Editor::showPresets()
         else if (r == 902) loadPreset();
         else if (r >= 1000 && r - 1000 < files.size()) proc.loadPresetFile (files[r - 1000]);
         else if (r > 0 && r < 900) proc.loadFactoryPreset (r - 1);
+    });
+}
+
+void Editor::showModulePresets()
+{
+    juce::PopupMenu m;
+    m.setLookAndFeel (&laf);
+    const auto current = proc.apvts.state.getProperty ("modulePreset" + juce::String (module)).toString();
+    for (int i = 0; i < (int) std::size (kModulePresets); ++i)
+        if (kModulePresets[i].module == module)
+            m.addItem (i + 1, kModulePresets[i].name, true, current == kModulePresets[i].name);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (modP).withDeletionCheck (*this), [this] (int r)
+    {
+        if (r > 0) { proc.loadModulePreset (r - 1); refreshModule(); }
     });
 }
 

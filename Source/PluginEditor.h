@@ -28,6 +28,7 @@ private:
     void refreshHeroLabel();
     void showChoice (const char* paramId, juce::Component& anchor);
     void showPresets();
+    void showModulePresets();
     void savePreset();
     void loadPreset();
     juce::RangedAudioParameter& param (const juce::String& id) const { return *proc.apvts.getParameter (id); }
@@ -41,10 +42,10 @@ private:
     GainMeter inMeter { "In" }, outMeter { "Out" };
     Pill bypass { "Bypass", true }, wetOnly { "Wet Only", true };
     std::unique_ptr<PresetBar> presetBar;
-    Pill modeA { "modeA" }, modeB { "modeB" }, modeC { "modeC" }, latency { "latency" };
+    Pill modeA { "modeA" }, modeB { "modeB" }, modeC { "modeC" }, modP { "Presets" }, latency { "latency" };
     juce::Label heroLabel;
     std::array<std::unique_ptr<Tab>, kNumModules> tabs;
-    std::array<Knob, 4> knobs;
+    std::array<Knob, 6> knobs;
     std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt, wetAtt;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::TooltipWindow tooltips { this, 700 };

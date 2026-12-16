@@ -26,7 +26,13 @@ public:
     struct Params
     {
         float amount = 0, speedMs = 20, human = 0, formant = 0, pitch = 0;
+        float flex = 0;      // 0 = always correct; higher leaves slides and runs alone until they settle near a note
+        float vibrato = 0;   // 0 = retune flattens vibrato; 1 = the singer's vibrato rides on the corrected note
         int   key = 0, scale = 0;
+        // The Voice module: a second render of the same grains, with its own pitch, formant and mode.
+        bool  voiceOn = false;
+        int   voiceMode = 0, voiceNote = 0;  // Transpose, Robot, Snap
+        float voicePitch = 0, voiceFormant = 0;
         float harmLevel = 0, harmDetune = 0, harmSpread = 1, harmFormant = 0;
         int   harmMode = 0;
     };
@@ -50,7 +56,9 @@ public:
         detector.reset();
         for (auto& r : ring) std::fill (r.begin(), r.end(), 0.0f);
         now = size; markCount = 0; corr = 0; note = 0; noteAge = 0; wasVoiced = false;
+        centre = 0; robotNote = -1; snapNote = 0; voiceCorr = 0;
         main.reset ((double) (now - latency));
+        alter.reset ((double) (now - latency));
         for (int i = 0; i < kMaxHarm; ++i) { harm[i].reset ((double) now - latency - harmDelay (i)); harmShift[i] = 0; }
         harmGain.snap (0);
         histogram.fill (0);
@@ -61,17 +69,24 @@ public:
     {
         latency = samples;
         main.reset ((double) (now - latency));
+        alter.reset ((double) (now - latency));
         for (int i = 0; i < kMaxHarm; ++i) harm[i].reset ((double) now - latency - harmDelay (i));
     }
     int getLatency() const { return latency; }
 
     void setParams (const Params& q) { p = q; harmGain.target = q.harmLevel; }
 
-    /** Replaces l/r with the tuned voice and writes the harmonies, separately, to hl/hr. */
-    void process (float* l, float* r, float* hl, float* hr, int num)
+    /** Replaces l/r with the tuned voice and writes the harmonies, separately, to hl/hr.
+        When the Voice module is on, its version of the voice goes to al/ar (which may be null otherwise). */
+    void process (float* l, float* r, float* hl, float* hr, float* al, float* ar, int num)
     {
         const bool passthrough = p.amount <= 0.0005f && std::abs (p.pitch) < 0.005f && std::abs (p.formant) < 0.005f;
         const float mainFormant = std::exp2 (p.formant / 12.0f);
+        const bool voice = p.voiceOn && al != nullptr && ar != nullptr;
+        const bool voicePass = passthrough && p.voiceMode == 0 && std::abs (p.voicePitch) < 0.005f && std::abs (p.voiceFormant) < 0.005f;
+        const float voiceFormant = std::exp2 ((p.formant + p.voiceFormant) / 12.0f);
+        if (voice && ! alterLive) alter.reset ((double) (now - latency));
+        alterLive = voice;
         const float harmFormant = std::exp2 (p.harmFormant / 12.0f);
         const auto voices = harmonyVoices (p.harmMode);
 
@@ -85,6 +100,11 @@ public:
             if (detector.push (0.5f * (l[i] + r[i]))) track (voices);
 
             render (main, (double) (now - latency), passthrough, passthrough ? 0.0f : p.amount * corr + p.pitch, mainFormant, l[i], r[i]);
+            if (voice)
+            {
+                if (voicePass) { al[i] = l[i]; ar[i] = r[i]; alter.reset ((double) (now - latency)); }
+                else render (alter, (double) (now - latency), false, voiceShift(), voiceFormant, al[i], ar[i]);
+            }
 
             hl[i] = hr[i] = 0;
             const float hg = harmGain.next();
@@ -114,6 +134,11 @@ public:
     float getPitch() const    { return inPitch; }
     int   getNote() const     { return note; }
     float getShift() const    { return p.amount * corr + p.pitch; }
+    float voiceShift() const
+    {
+        if (p.voiceMode == 0) return p.amount * corr + p.pitch + p.voicePitch;
+        return voiceCorr + p.voicePitch;
+    }
     std::array<float, 12> histogram {};   // how long each pitch class has been sung, for key detection
 
 private:
@@ -196,8 +221,16 @@ private:
         inPitch = 69.0f + 12.0f * (float) std::log2 (sr / T / 440.0);
         const auto& sc = kScales[(size_t) std::clamp (p.scale, 0, (int) kScales.size() - 1)];
         // Hold the current note through brief excursions (vibrato, scoops), but give way if the voice really has moved.
+        // A vibrato peak or a scoop can cross the halfway point between notes for a few tens of milliseconds;
+        // that is not a new note, so the current one is kept until the voice stays away or goes well past it.
         int target = quantise (inPitch, p.key, sc.mask, 0);
-        if (wasVoiced && target != note && (disagree += dtMs) < 120.0f) target = quantise (inPitch, p.key, sc.mask, note);
+        if (wasVoiced && target != note)
+        {
+            disagree += dtMs;
+            const bool near = std::abs (inPitch - (float) note) < 0.85f && inScale (note, p.key, sc.mask);
+            const bool close = quantise (inPitch, p.key, sc.mask, note) == note;
+            if (near && (disagree < 85.0f || (close && disagree < 150.0f))) target = note;
+        }
         else disagree = 0;
         if (target != note) noteAge = 0;
         note = target;
@@ -206,11 +239,48 @@ private:
         auto& h = histogram[(size_t) ((((int) std::lround (inPitch)) % 12 + 12) % 12)];
         h += dtMs * detector.clarity;
 
+        // The centre of the note, with vibrato averaged out. It follows quickly while a note is new.
+        if (! wasVoiced) centre = inPitch;
+        else centre += (1.0f - std::exp (-dtMs / (noteAge < 140.0f ? 30.0f : 150.0f))) * (inPitch - centre);
+
+        // Flex: no pull while the voice is far from any note (a slide, a run, a fall-off); full pull once it settles near one.
+        float reach = 1.0f;
+        if (p.flex > 0.001f)
+        {
+            const float outer = lerp (1.1f, 0.14f, p.flex), inner = outer * 0.38f;
+            const float d = std::abs ((float) target - (p.vibrato > 0.001f ? centre : inPitch));
+            const float x = clamp01 ((d - inner) / std::max (0.01f, outer - inner));
+            reach = 1.0f - x * x * (3.0f - 2.0f * x);
+        }
+        // Vibrato: aim the note's centre at the target and let the wobble around it through.
+        const float wobble = p.vibrato * std::clamp (inPitch - centre, -1.2f, 1.2f);
+
         // Humanise relaxes the pull once a note is being held, which lets vibrato through.
-        const float want = (float) target - inPitch;
+        const float want = reach * ((float) target - inPitch + wobble);
         const float tau = p.speedMs + p.human * 260.0f * clamp01 ((noteAge - 60.0f) / 200.0f);
         if (! wasVoiced) corr = p.speedMs < 1.0f ? want : want * std::exp (-p.speedMs / 60.0f);
         corr += (tau < 0.5f ? 1.0f : 1.0f - std::exp (-dtMs / tau)) * (want - corr);
+
+        // Voice module targets, always instant: that is the point of Robot and Snap.
+        if (p.voiceOn && p.voiceMode != 0)
+        {
+            int vt;
+            if (p.voiceMode == 1)
+            {
+                // Robot: one note, in whichever octave the singer is nearest, so it stays in their register.
+                const int pc = ((p.voiceNote % 12) + 12) % 12;
+                vt = pc + 12 * (int) std::lround ((inPitch - (float) pc) / 12.0f);
+                if (robotNote >= 0 && std::abs ((float) robotNote - inPitch) < 7.5f) vt = robotNote;
+                robotNote = vt;
+            }
+            else
+            {
+                vt = quantise (inPitch, p.key, sc.mask, wasVoiced ? snapNote : 0);
+                snapNote = vt;
+            }
+            voiceCorr = (float) vt - inPitch;
+        }
+        else voiceCorr = 0;
 
         drift += dtMs * 0.001f;
         for (int v = 0; v < set.count; ++v)
@@ -392,12 +462,14 @@ private:
 
     PitchDetector detector;
     Params p;
-    Voice main, harm[kMaxHarm];
+    Voice main, alter, harm[kMaxHarm];
     float harmShift[kMaxHarm] {}, harmVoicedGain[kMaxHarm] {};
     Smooth harmGain;
     std::array<double, 64> marks {};
     int markCount = 0, note = 0;
-    float corr = 0, inPitch = 0, noteAge = 0, drift = 0, disagree = 0;
+    float corr = 0, inPitch = 0, noteAge = 0, drift = 0, disagree = 0, centre = 0, voiceCorr = 0;
+    int robotNote = -1, snapNote = 0;
+    bool alterLive = false;
     bool wasVoiced = false;
 };
 } // namespace syr

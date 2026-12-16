@@ -1,6 +1,6 @@
 cmake_minimum_required (VERSION 3.22)
 set (CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS")
-project (Syrene VERSION 1.0.0 LANGUAGES C CXX)
+project (Syrene VERSION 1.1.0 LANGUAGES C CXX)
 
 set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,7 +33,7 @@ juce_add_plugin (Syrene
     PLUGIN_CODE Syr1
     FORMATS ${SYRENE_FORMATS}
     PRODUCT_NAME "Syrene"
-    DESCRIPTION "Complete vocal chain: tuning, harmonies, dynamics, warmth, echo and reverb"
+    DESCRIPTION "Complete vocal chain: tuning, voice shaping, harmonies, dynamics, warmth, echo and reverb"
     VST3_CATEGORIES Fx Pitch\ Shift Reverb
     AU_MAIN_TYPE kAudioUnitType_Effect
     MICROPHONE_PERMISSION_ENABLED TRUE

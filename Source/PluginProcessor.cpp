@@ -10,7 +10,10 @@ struct Processor::Raw
         auto g = [&] (const char* id) { auto* p = s.getRawParameterValue (id); jassert (p != nullptr); return p; };
         bypass = g ("bypass"); wetOnly = g ("wet_only"); latency = g ("latency"); in = g ("in_gain"); out = g ("out_gain");
         tuneOn = g ("tune_on"); tuneAmt = g ("tune_amount"); key = g ("tune_key"); scale = g ("tune_scale"); speed = g ("tune_speed");
-        human = g ("tune_human"); formant = g ("tune_formant"); pitch = g ("tune_pitch");
+        human = g ("tune_human"); formant = g ("tune_formant"); pitch = g ("tune_pitch"); flex = g ("tune_flex"); vibrato = g ("tune_vibrato");
+        voiceOn = g ("voice_on"); voiceMix = g ("voice_mix"); voiceMode = g ("voice_mode"); voicePitch = g ("voice_pitch"); voiceFormant = g ("voice_formant");
+        voiceLink = g ("voice_link"); voiceNote = g ("voice_note"); voiceDrive = g ("voice_drive"); voiceTone = g ("voice_tone");
+        speed2 = g ("dyn_speed"); rider = g ("dyn_rider"); revSize = g ("rev_size"); revMod = g ("rev_mod"); revEra = g ("rev_era");
         layOn = g ("lay_on"); layLevel = g ("lay_level"); layMode = g ("lay_mode"); layDouble = g ("lay_double"); layDetune = g ("lay_detune");
         laySpread = g ("lay_spread"); layFormant = g ("lay_formant");
         dynOn = g ("dyn_on"); comp = g ("dyn_comp"); compMode = g ("dyn_mode"); gate = g ("dyn_gate"); deess = g ("dyn_deess"); lowcut = g ("dyn_lowcut"); blend = g ("dyn_blend");
@@ -25,7 +28,9 @@ struct Processor::Raw
       dynOn, comp, compMode, gate, deess, lowcut, blend,
       warmOn, drive, warmMode, body, clarity, presence, air,
       echoOn, echoMix, echoMode, echoSync, echoTime, echoDiv, echoFb, echoTone, echoDuck,
-      revOn, revMix, revMode, revDecay, revPre, revTone, revDuck;
+      revOn, revMix, revMode, revDecay, revPre, revTone, revDuck,
+      flex, vibrato, voiceOn, voiceMix, voiceMode, voicePitch, voiceFormant, voiceLink, voiceNote, voiceDrive, voiceTone,
+      speed2, rider, revSize, revMod, revEra;
 };
 
 Processor::Processor()
@@ -61,7 +66,8 @@ void Processor::prepareToPlay (double sampleRate, int)
     tune.prepare (sr);
     liveMode = raw->latency->load() < 0.5f;
     tune.setLatency (TuneEngine::latencyFor (sr, liveMode));
-    gate.prepare (sr); comp.prepare (sr); deess.prepare (sr); limiter.prepare (sr);
+    gate.prepare (sr); comp.prepare (sr); deess.prepare (sr); limiter.prepare (sr); rider.prepare (sr);
+    for (auto& t : voiceTilt) { t.setHz (sr, 900.0); t.reset(); }
     warmth.prepare (sr, kChunk); tone.prepare (sr); doubler.prepare (sr);
     echo.prepare (sr); reverb.prepare (sr);
     for (auto& d : dry) d.prepare ((int) (sr * 0.02) + 64);
@@ -75,7 +81,8 @@ void Processor::prepareToPlay (double sampleRate, int)
 
 void Processor::reset()
 {
-    tune.reset(); gate.reset(); comp.reset(); deess.reset(); limiter.reset();
+    tune.reset(); gate.reset(); comp.reset(); deess.reset(); limiter.reset(); rider.reset();
+    for (auto& t : voiceTilt) t.reset();
     warmth.reset(); tone.reset(); doubler.reset(); echo.reset(); reverb.reset();
     for (auto& d : dry) d.clear();
     snapNext = true;
@@ -147,10 +154,14 @@ void Processor::processChunk (float* l, float* r, int n)
     set (sDrive, *q.drive * wm); set (sBody, *q.body * wm); set (sClarity, *q.clarity * wm); set (sPresence, *q.presence * wm); set (sAir, *q.air * wm);
     set (sEchoMix, *q.echoMix * ec); set (sEchoFb, *q.echoFb * 0.98f); set (sEchoTone, *q.echoTone); set (sEchoDuck, *q.echoDuck);
     set (sRevMix, *q.revMix * rv); set (sRevDecay, *q.revDecay); set (sRevTone, *q.revTone); set (sRevDuck, *q.revDuck);
+    const float vo = q.voiceOn->load();
+    set (sVoiceMix, *q.voiceMix * vo); set (sVoiceDrive, *q.voiceDrive); set (sVoiceTone, *q.voiceTone);
+    set (sRider, *q.rider * dy); set (sRevMod, *q.revMod);
 
     const float inG0 = snapNext ? sm[sIn].target : sm[sIn].z, outG0 = snapNext ? sm[sOut].target : sm[sOut].z;
     const float byp0 = snapNext ? sm[sBypass].target : sm[sBypass].z, wo0 = snapNext ? sm[sWetOnly].target : sm[sWetOnly].z;
     const float em0 = snapNext ? sm[sEchoMix].target : sm[sEchoMix].z, rm0 = snapNext ? sm[sRevMix].target : sm[sRevMix].z;
+    const float vm0 = snapNext ? sm[sVoiceMix].target : sm[sVoiceMix].z;
     if (snapNext) { for (auto& s : sm) s.snap (s.target); snapNext = false; }
     else for (auto& s : sm) s.skip (n);
     const auto v = [this] (SmoothId id) { return sm[id].z; };
@@ -172,16 +183,41 @@ void Processor::processChunk (float* l, float* r, int n)
     gate.process (l, r, n, v (sGate));
     TuneEngine::Params tp;
     tp.amount = v (sTuneAmt); tp.speedMs = *q.speed; tp.human = *q.human; tp.formant = v (sFormant); tp.pitch = v (sPitch);
+    tp.flex = *q.flex * tn; tp.vibrato = *q.vibrato * tn;
     tp.key = (int) q.key->load(); tp.scale = (int) q.scale->load();
+    const float vm1 = v (sVoiceMix);
+    tp.voiceOn = vo > 0.5f || vm0 > 1.0e-4f || vm1 > 1.0e-4f;
+    tp.voiceMode = (int) q.voiceMode->load(); tp.voiceNote = (int) q.voiceNote->load();
+    tp.voicePitch = *q.voicePitch; tp.voiceFormant = *q.voiceFormant + (*q.voiceLink > 0.5f ? q.voicePitch->load() : 0.0f);
     tp.harmLevel = v (sHarm); tp.harmMode = (int) q.layMode->load(); tp.harmDetune = v (sDetune); tp.harmSpread = v (sSpread); tp.harmFormant = v (sHarmFormant);
     tune.setParams (tp);
-    float hl[kChunk], hr[kChunk];
-    tune.process (l, r, hl, hr, n);
+    float hl[kChunk], hr[kChunk], al[kChunk], ar[kChunk];
+    tune.process (l, r, hl, hr, al, ar, n);
+    if (tp.voiceOn)
+    {
+        // Voice: its own drive and tone, then blended over the tuned voice.
+        const float drv = v (sVoiceDrive), k = 1.0f + drv * 7.0f, norm = 0.35f / std::tanh (0.35f * k), wetSat = std::min (1.0f, drv * 3.0f);
+        const float tilt = v (sVoiceTone), gl = dbToGain (-7.0f * tilt), gh = dbToGain (7.0f * tilt);
+        for (int i = 0; i < n; ++i)
+        {
+            float x[2] { al[i], ar[i] };
+            for (int c = 0; c < 2; ++c)
+            {
+                const float lo = voiceTilt[c].lp (x[c]);
+                x[c] = lo * gl + (x[c] - lo) * gh;
+                if (wetSat > 0.0f) x[c] = lerp (x[c], std::tanh (k * x[c]) * norm, wetSat);
+            }
+            const float m = ramp (vm0, vm1, i);
+            l[i] = lerp (l[i], x[0], m); r[i] = lerp (r[i], x[1], m);
+        }
+    }
+    else for (auto& t : voiceTilt) t.reset();
     for (int i = 0; i < n; ++i) { l[i] += hl[i]; r[i] += hr[i]; }
 
     // 2. Dynamics, colour, tone.
     tone.lowCut (l, r, n, v (sLowCut));
-    comp.process (l, r, n, v (sComp), (int) q.compMode->load(), v (sBlend));
+    rider.process (l, r, n, v (sRider));
+    comp.process (l, r, n, v (sComp), (int) q.compMode->load(), v (sBlend), *q.speed2);
     warmth.process (l, r, n, v (sDrive), (int) q.warmMode->load());
     tone.eq (l, r, n, v (sBody), v (sClarity), v (sPresence), v (sAir));
     deess.process (l, r, n, v (sDeess));
@@ -211,7 +247,8 @@ void Processor::processChunk (float* l, float* r, int n)
         if (reverbIdle) { reverb.reset(); reverbIdle = false; }
         float sl[kChunk], srr[kChunk];
         for (int i = 0; i < n; ++i) { sl[i] = l[i] + 0.7f * ewl[i]; srr[i] = r[i] + 0.7f * ewr[i]; }
-        reverb.process (sl, srr, rwl, rwr, n, (int) q.revMode->load(), v (sRevDecay), *q.revPre, v (sRevTone), v (sRevDuck));
+        reverb.process (sl, srr, rwl, rwr, n, (int) q.revMode->load(), v (sRevDecay), *q.revPre, v (sRevTone), v (sRevDuck),
+                        *q.revSize, v (sRevMod), (int) q.revEra->load());
     }
     else reverbIdle = true;
 
@@ -259,6 +296,27 @@ void Processor::loadFactoryPreset (int index)
         }
     apvts.state.setProperty ("presetName", kPresets[index].name, nullptr);
     apvts.state.setProperty ("presetIndex", index, nullptr);
+    for (int m = 0; m < kNumModules; ++m) apvts.state.removeProperty ("modulePreset" + juce::String (m), nullptr);
+}
+
+void Processor::loadModulePreset (int index)
+{
+    index = juce::jlimit (0, (int) std::size (kModulePresets) - 1, index);
+    const auto& mp = kModulePresets[index];
+    const juce::String prefix (kModulePrefix[mp.module]);
+    juce::StringPairArray vals;
+    for (auto& t : juce::StringArray::fromTokens (mp.values, " ", "")) vals.set (t.upToFirstOccurrenceOf ("=", false, false), t.fromFirstOccurrenceOf ("=", false, false));
+    vals.set (prefix + "on", "1");
+
+    for (auto* p : getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
+        {
+            const auto id = rp->getParameterID();
+            if (! id.startsWith (prefix) || keptAcrossPresets (id)) continue;
+            const float v = vals.containsKey (id) ? rp->convertTo0to1 (vals[id].getFloatValue()) : rp->getDefaultValue();
+            if (! juce::approximatelyEqual (v, rp->getValue())) { rp->beginChangeGesture(); rp->setValueNotifyingHost (v); rp->endChangeGesture(); }
+        }
+    apvts.state.setProperty ("modulePreset" + juce::String (mp.module), mp.name, nullptr);
 }
 
 void Processor::stepPreset (int delta)

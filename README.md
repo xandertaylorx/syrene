@@ -1,10 +1,10 @@
 # Syrene
 
-**A complete vocal chain in one plugin.** Tuning, harmonies, dynamics, warmth, echo and reverb, behind one dial and four knobs.
+**A complete vocal chain in one plugin.** Tuning, voice shaping, harmonies, dynamics, warmth, echo and reverb, behind one dial and a handful of knobs.
 
 **[Try it in your browser](https://xandertaylorx.github.io/syrene/)** or [download it](https://github.com/xandertaylorx/syrene/releases/latest).
 
-![Syrene showing the Tune, Warmth and Reverb modules](docs/syrene.png)
+![Syrene showing the Tune, Voice and Reverb modules](docs/syrene.png)
 
 [![Build](https://github.com/xandertaylorx/syrene/actions/workflows/build.yml/badge.svg)](https://github.com/xandertaylorx/syrene/actions/workflows/build.yml)
 
@@ -22,19 +22,24 @@ VST3 is the one format that works on every system. Logic and GarageBand only loa
 
 | Module | Big dial | Knobs | Types |
 |---|---|---|---|
-| **Tune** | Amount | Retune, Humanize, Formant, Pitch | 12 keys, 9 scales, Find Key |
+| **Tune** | Amount | Retune, Humanize, Flex, Vibrato, Formant, Pitch | 12 keys, 11 scales, Find Key |
+| **Voice** | Mix | Pitch, Formant, Drive, Tone | Transpose, Robot, Snap; formant link; robot note |
 | **Layers** | Harmony level | Double, Detune, Spread, Formant | Third, Fifth, Third + Fifth, Low Octave, Octaves, Choir |
-| **Dynamics** | Compress | Gate, De-Ess, Low Cut, Blend | Smooth, Punch, Crush |
+| **Dynamics** | Compress | Rider, Speed, De-Ess, Gate, Low Cut, Blend | Smooth, Punch, Crush, Opto, Glue |
 | **Warmth** | Drive | Body, Clarity, Presence, Air | Tape, Tube, Console, Grit |
 | **Echo** | Mix | Time (free or synced), Feedback, Tone, Duck | Digital, Tape, Ping Pong, Dub, Diffuse |
-| **Reverb** | Mix | Decay, Pre-Delay, Tone, Duck | Plate, Hall, Room, Chamber, Shimmer, Cloud |
+| **Reverb** | Mix | Decay, Size, Pre-Delay, Tone, Mod, Duck | Plate, Vocal Plate, Dark Plate, Hall, Bright Hall, Concert Hall, Room, Chamber, Ambience, Gated, Chorus Space, Shimmer, Cloud, Sanctuary; Era: Now, 1980s, 1970s |
 
-- **Tuning that keeps the voice.** Pitch and formants move independently, so a corrected vocal still sounds like the singer. Retune at 0 ms is the hard, robotic effect. Humanize lets vibrato through on held notes.
+- **Tuning that keeps the voice.** Pitch and formants move independently, so a corrected vocal still sounds like the singer. Retune at 0 ms is the hard, robotic effect.
+- **Correction you can't hear.** Flex leaves slides, runs and fall-offs alone and only takes hold as the voice settles near a note. Vibrato keeps the singer's own vibrato riding on the corrected note instead of flattening it. Humanize relaxes the pull on long held notes. Brief vibrato peaks never flip the note.
+- **Voice.** Shift pitch and formant separately or linked, for chipmunk, giant, deeper or lighter voices. Robot sings everything on one note; Snap is instant hard tuning that works even with Tune switched off. Drive, Tone and Mix shape it, so it also makes octave and fifth doubles.
+- **A vocal rider.** Rider learns the singer's average level and turns quiet words up and loud ones down before the compressor, the way an engineer rides a fader. Speed makes any compressor type slower and smoother or faster and more aggressive.
+- **Vintage reverb.** Fourteen reverb types, plus an Era switch that darkens, coarsens and chorus-modulates the sound the way early digital units did. Size and Mod change the space and its movement.
 - **Find Key.** Sing for a few seconds and click it to set the key and scale.
 - **Harmonies in key.** Parts follow the scale, so a third is major or minor wherever the song needs it.
 - **Ducking on echo and reverb.** Effects stay out of the way of the words and bloom in the gaps.
 - **An orb that shows the sound.** Lows swell it, mids ripple it and highs make it glitter. Warmth turns it amber, echo sends out rings, and harmonies add folds.
-- **22 presets.** Changing preset never touches your key, scale or gain. Save your own from the preset menu.
+- **135 presets.** 52 full-chain presets at the top, and a Presets button on every module that loads 8 to 20 presets for that module alone, without touching the rest of the chain. Changing preset never touches your key, scale or gain. Save your own from the preset menu.
 
 ## Using it
 
@@ -52,7 +57,7 @@ Measured by the test suite on an Apple silicon Mac at 48 kHz with a 64-sample bu
 |---|---|
 | Latency, Live | 3.1 ms |
 | Latency, Studio | 12.1 ms |
-| CPU, typical preset | about 3.5% of one core |
+| CPU, typical preset | about 3.5% of one core (4% with the Voice module on) |
 | Tuning error on steady test tones, F2 to G5 | under 0.2 cents |
 
 Latency is reported to the host, so tracks stay aligned. Real singing moves, so expect the tuner to settle within a few cents rather than a fraction of one.

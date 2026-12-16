@@ -113,7 +113,7 @@ struct Engine
         tp.harmLevel = v (sHarm); tp.harmMode = (int) q[p_lay_mode]; tp.harmDetune = v (sDetune); tp.harmSpread = v (sSpread); tp.harmFormant = v (sHarmFormant);
         tune.setParams (tp);
         float hl[kChunk], hr[kChunk];
-        tune.process (l, r, hl, hr, n);
+        tune.process (l, r, hl, hr, nullptr, nullptr, n);
         for (int i = 0; i < n; ++i) { l[i] += hl[i]; r[i] += hr[i]; }
 
         tone.lowCut (l, r, n, v (sLowCut));

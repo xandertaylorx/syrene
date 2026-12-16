@@ -1,7 +1,7 @@
 // Syrene test and render tool.
 //   SyreneTests                                  run every check
 //   SyreneTests --render in.wav out.wav "Preset" [key scale [param=value ...]]
-//   SyreneTests --shot out.png <module 0-5> "Preset" [in.wav seconds]
+//   SyreneTests --shot out.png <module 0-6> "Preset" [in.wav seconds]
 //   SyreneTests --soak <seconds> [still]         run the real window with live audio and constant changes (or just leave it open)
 #include "PluginEditor.h"
 #include <cstdio>
@@ -86,7 +86,7 @@ static void testTransparency()
         TuneEngine t; t.prepare (sr); t.setLatency (TuneEngine::latencyFor (sr, true));
         TuneEngine::Params tp; t.setParams (tp);
         auto l = in, r = in; std::vector<float> hl (in.size()), hr (in.size());
-        for (size_t i = 0; i < in.size(); i += 32) t.process (&l[i], &r[i], &hl[i], &hr[i], (int) std::min<size_t> (32, in.size() - i));
+        for (size_t i = 0; i < in.size(); i += 32) t.process (&l[i], &r[i], &hl[i], &hr[i], nullptr, nullptr, (int) std::min<size_t> (32, in.size() - i));
         double err = 0, e = 0;
         const size_t lat = (size_t) t.getLatency();
         for (size_t i = lat + 2000; i < in.size(); ++i) { const double d = l[i] - in[i - lat]; err += d * d; e += in[i - lat] * in[i - lat]; }
@@ -154,6 +154,120 @@ static void testTuning()
         auto o = run (p, voice (48000, 1.0, [] (double) { return 261.63; }), 48000);
         auto power = [&] (double f) { double re = 0, im = 0; const float* x = o.getReadPointer (0) + 14400; for (int i = 0; i < 24000; ++i) { const double w = 0.5 - 0.5 * std::cos (2 * kPiD * i / 24000.0); re += w * x[i] * std::cos (2 * kPiD * f * i / 48000); im += w * x[i] * std::sin (2 * kPiD * f * i / 48000); } return 10 * std::log10 (re * re + im * im + 1e-12); };
         check (power (329.63) > power (311.13) + 15, "harmony over C in C major is a major third (E, not E flat)");
+    }
+}
+
+/** Pitch over time in cents relative to `ref`, from short overlapping windows. */
+static std::vector<float> track (const float* x, int n, double sr, double ref, int win = 1024, int hop = 480)
+{
+    // Normalised autocorrelation within an octave around ref, refined by a parabola.
+    std::vector<float> out;
+    const int lo = (int) (sr / (ref * 1.4)), hi = (int) (sr / (ref / 1.4));
+    for (int i = hi; i + win <= n; i += hop)
+    {
+        auto ac = [&] (int lag) { double ab = 0, e = 0; for (int k = 0; k < win; ++k) { ab += x[i + k] * x[i + k - lag]; e += x[i + k] * x[i + k] + x[i + k - lag] * x[i + k - lag]; } return 2 * ab / (e + 1e-12); };
+        int best = lo; double bv = -2;
+        for (int lag = lo; lag <= hi; ++lag) { const double v = ac (lag); if (v > bv) { bv = v; best = lag; } }
+        const double m = ac (best - 1), p = ac (best + 1), den = m - 2 * bv + p;
+        const double lag = best + (std::abs (den) > 1e-12 ? 0.5 * (m - p) / den : 0.0);
+        out.push_back (cents (sr / lag, ref));
+    }
+    return out;
+}
+
+static void testExpressiveTuning()
+{
+    std::puts ("\nNatural tuning, Voice and Rider");
+    const double sr = 48000, a3 = 220.0, sharp = a3 * std::exp2 (30 / 1200.0);
+    // A held note sung 30 cents sharp with a 40-cent, 5.5 Hz vibrato.
+    auto vib = voice (sr, 2.0, [&] (double t) { return sharp * std::exp2 (40 * std::sin (2 * kPiD * 5.5 * t) / 1200); });
+    auto depth = [&] (float vibrato, float& mean)
+    {
+        Processor p; p.loadFactoryPreset (presetNamed ("Blank"));
+        setP (p, "tune_amount", 1); setP (p, "tune_speed", 0); setP (p, "tune_human", 0); setP (p, "tune_vibrato", vibrato);
+        auto o = run (p, vib, sr);
+        auto tr = track (o.getReadPointer (0) + 24000, 48000, sr, a3);
+        float lo = 1e9f, hi = -1e9f; mean = 0;
+        for (auto c : tr) { lo = std::min (lo, c); hi = std::max (hi, c); mean += c / (float) tr.size(); }
+        return 0.5f * (hi - lo);
+    };
+    float m0 = 0, m1 = 0;
+    const float d0 = depth (0, m0), d1 = depth (1, m1);
+    check (d0 < 10, "Vibrato 0% flattens a 40-cent vibrato to " + juce::String (d0, 1) + " ct");
+    check (d1 > 22 && std::abs (m1) < 6, "Vibrato 100% keeps it (" + juce::String (d1, 1) + " ct) around the corrected note (centre " + juce::String (m1, 1) + " ct)");
+
+    {
+        // A slow slide between notes: Flex should leave most of it alone.
+        auto slide = [&] (float flex)
+        {
+            TuneEngine t; t.prepare (sr); t.setLatency (TuneEngine::latencyFor (sr, true));
+            TuneEngine::Params tp; tp.amount = 1; tp.speedMs = 0; tp.flex = flex; t.setParams (tp);
+            auto in = voice (sr, 1.5, [] (double tm) { return 200.0 * std::exp2 (tm * 5 / 12); });
+            auto l = in, r = in; std::vector<float> hl (in.size()), hr (in.size());
+            double sum = 0; int cnt = 0;
+            for (size_t i = 0; i < in.size(); i += 32)
+            {
+                t.process (&l[i], &r[i], &hl[i], &hr[i], nullptr, nullptr, (int) std::min<size_t> (32, in.size() - i));
+                if (i > (size_t) (sr * 0.2) && t.isVoiced()) { sum += std::abs (t.getShift()); ++cnt; }
+            }
+            return (float) (sum / std::max (1, cnt));
+        };
+        const float f0 = slide (0), f1 = slide (0.8f);
+        check (f1 < f0 * 0.5f, "Flex leaves a slide mostly untouched: average pull " + juce::String (juce::roundToInt (f0 * 100)) + " ct without, " + juce::String (juce::roundToInt (f1 * 100)) + " ct with");
+    }
+
+    auto sung = [&] (std::initializer_list<std::pair<const char*, float>> v, double in, double want)
+    {
+        Processor p; p.loadFactoryPreset (presetNamed ("Blank")); setP (p, "tune_on", 0);
+        for (auto& [id, x] : v) setP (p, id, x);
+        auto o = run (p, voice (sr, 1.0, [&] (double) { return in; }), sr);
+        return cents (measure (o.getReadPointer (0) + 14400, 24000, sr, want), want);
+    };
+    {
+        const float e = sung ({ { "voice_on", 1 }, { "voice_mode", 1 }, { "voice_note", 0 } }, 220 * std::exp2 (0.4 / 12), 261.63);
+        check (std::abs (e) < 4, "Robot puts an A3 on the nearest C (C4), off by " + juce::String (e, 2) + " ct");
+        const float s2 = sung ({ { "voice_on", 1 }, { "voice_mode", 2 } }, 220 * std::exp2 (0.77 / 12), 233.08);
+        check (std::abs (s2) < 4, "Snap pulls a sharp A3 to A#3 with Tune switched off, off by " + juce::String (s2, 2) + " ct");
+        const float t2 = sung ({ { "voice_on", 1 }, { "voice_pitch", 12 }, { "voice_link", 1 } }, 220, 440);
+        check (std::abs (t2) < 4, "Voice transposes an octave up, off by " + juce::String (t2, 2) + " ct");
+    }
+    {
+        // Voice at its defaults is a clean copy of the tuned voice.
+        auto in = voice (sr, 0.8, [] (double t) { return 180 + 20 * std::sin (5 * t); });
+        Processor a, b; a.loadFactoryPreset (presetNamed ("Blank")); b.loadFactoryPreset (presetNamed ("Blank")); setP (b, "voice_on", 1);
+        auto x = run (a, in, sr, 64), y = run (b, in, sr, 64);
+        float d = 0; for (int i = 0; i < x.getNumSamples(); ++i) d = std::max (d, std::abs (x.getSample (0, i) - y.getSample (0, i)));
+        check (d < 1e-4f, "Voice at its defaults changes nothing (" + juce::String (gainToDb (d + 1e-9f), 0) + " dB difference)");
+    }
+    {
+        // Phrases alternating 18 dB apart: the rider should close most of that gap.
+        auto in = voice (sr, 8.0, [] (double t) { return 190 + 6 * std::sin (33 * t); }, 0.4f);
+        for (size_t i = 0; i < in.size(); ++i) if ((i / (size_t) sr) % 2 == 1) in[i] *= 0.125f;
+        auto gap = [&] (float rider)
+        {
+            Processor p; p.loadFactoryPreset (presetNamed ("Blank")); setP (p, "dyn_rider", rider);
+            auto o = run (p, in, sr);
+            return gainToDb (o.getRMSLevel (0, (int) (sr * 6.3), (int) (sr * 0.5))) - gainToDb (o.getRMSLevel (0, (int) (sr * 7.3), (int) (sr * 0.5)));
+        };
+        const float g0 = gap (0), g1 = gap (1);
+        check (g1 < g0 - 8, "Rider narrows an " + juce::String (g0, 1) + " dB jump between phrases to " + juce::String (g1, 1) + " dB");
+    }
+    {
+        Processor p; p.loadFactoryPreset (presetNamed ("Pop Gloss")); setP (p, "tune_key", 4);
+        const float flex = p.apvts.getRawParameterValue ("tune_flex")->load(), comp = p.apvts.getRawParameterValue ("dyn_comp")->load();
+        int idx = 0; for (int i = 0; i < (int) std::size (kModulePresets); ++i) if (juce::String (kModulePresets[i].name) == "Sanctuary") idx = i;
+        p.loadModulePreset (idx);
+        const bool rest = p.apvts.getRawParameterValue ("tune_flex")->load() == flex && p.apvts.getRawParameterValue ("dyn_comp")->load() == comp
+                       && p.apvts.getRawParameterValue ("tune_key")->load() == 4.0f;
+        check (rest && p.apvts.getRawParameterValue ("rev_mode")->load() == 13.0f && p.apvts.getRawParameterValue ("rev_on")->load() > 0.5f,
+               "a Reverb preset changes only the reverb");
+        bool fin = true;
+        for (int i = 0; i < (int) std::size (kModulePresets); ++i)
+        {
+            Processor q; q.loadModulePreset (i);
+            fin &= finite (run (q, voice (48000, 0.4, [] (double t) { return 150 + 200 * t; }, 0.8f), 48000, 256, 0.2));
+        }
+        check (fin, juce::String ((int) std::size (kModulePresets)) + " module presets all run clean");
     }
 }
 
@@ -233,16 +347,16 @@ static void testLevels()
     auto in = voice (48000, 1.5, [] (double t) { return 190 + 6 * std::sin (33 * t); }, 0.35f);
     auto rms = [&] (std::initializer_list<std::pair<const char*, float>> v) { Processor p; p.loadFactoryPreset (presetNamed ("Blank")); for (auto& [id, x] : v) setP (p, id, x); auto o = run (p, in, 48000); return gainToDb (o.getRMSLevel (0, 24000, 40000)); };
     const float base = rms ({});
-    for (int m = 0; m < 3; ++m) { const float d = rms ({ { "dyn_comp", 1 }, { "dyn_mode", (float) m } }) - base; check (std::abs (d) < 6, "compressor " + kCompNames[m] + ": " + juce::String (d, 1) + " dB"); }
+    for (int m = 0; m < kCompNames.size(); ++m) { const float d = rms ({ { "dyn_comp", 1 }, { "dyn_mode", (float) m } }) - base; check (std::abs (d) < 6, "compressor " + kCompNames[m] + ": " + juce::String (d, 1) + " dB"); }
     for (int m = 0; m < 4; ++m) { const float d = rms ({ { "warm_drive", 1 }, { "warm_mode", (float) m } }) - base; check (std::abs (d) < 4, "warmth " + kWarmthNames[m] + ": " + juce::String (d, 1) + " dB"); }
-    for (int m = 0; m < 6; ++m) { const float d = rms ({ { "rev_mix", 1 }, { "rev_mode", (float) m }, { "rev_duck", 0 } }) - base; std::printf ("        reverb %s fully wet: %.1f dB\n", kReverbNames[m].toRawUTF8(), d); }
+    for (int m = 0; m < kReverbNames.size(); ++m) { const float d = rms ({ { "rev_mix", 1 }, { "rev_mode", (float) m }, { "rev_duck", 0 } }) - base; std::printf ("        reverb %s fully wet: %.1f dB\n", kReverbNames[m].toRawUTF8(), d); }
 }
 
 static void bench()
 {
     std::puts ("\nCPU (share of one core, 48 kHz, 64-sample buffer)");
     auto in = voice (48000, 10.0, [] (double t) { return 170 + 20 * std::sin (6 * t); });
-    for (auto name : { "Blank", "Signature", "Radio Ready", "Prismatic", "Shimmer Choir" })
+    for (auto name : { "Blank", "Signature", "Radio Ready", "Prismatic", "Shimmer Choir", "Demon", "Sanctuary" })
     {
         Processor p; p.loadFactoryPreset (presetNamed (name));
         const auto t0 = juce::Time::getMillisecondCounterHiRes();
@@ -332,7 +446,7 @@ int main (int argc, char** argv)
             {
                 ++n; auto* e = dynamic_cast<Editor*> (ed.get());
                 if (still) { if (juce::Time::getMillisecondCounterHiRes() > end) { stopTimer(); ed.reset(); juce::MessageManager::getInstance()->stopDispatchLoop(); } return; }
-                e->selectModule (n % 6);
+                e->selectModule (n % kNumModules);
                 if (n % 3 == 0) p.stepPreset (1);
                 if (n % 5 == 0) setP (p, "echo_sync", (float) (n / 5 % 2));
                 if (n % 11 == 0) e->setSize (Editor::W * (70 + n % 60) / 100, Editor::H * (70 + n % 60) / 100);
@@ -348,7 +462,7 @@ int main (int argc, char** argv)
         return audio.bad ? 1 : 0;
     }
 
-    testTransparency(); testTuning(); testSafety(); testLevels(); bench();
+    testTransparency(); testTuning(); testExpressiveTuning(); testSafety(); testLevels(); bench();
     std::printf ("\n%s\n", failures == 0 ? "All checks passed." : (juce::String (failures) + " checks failed.").toRawUTF8());
     return failures == 0 ? 0 : 1;
 }
